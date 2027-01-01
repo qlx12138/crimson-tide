@@ -2,8 +2,9 @@
 
 规则（2027-01 确认）：
 - 邀约选择页 5 张「X之邀约」，LV2 稀有卡固定在最左、元素每局随机，其余 4 张 LV1；
-  要选「雷之邀约」（雷属性池才有机会出深红囚影），雷卡可能在 1 位(雷是 LV2)或 4 位，
-  所以按整行 OCR 认字、不依赖卡位。
+  要选「雷之邀约」（雷属性池才有机会出深红囚影），雷卡可能在 1 位(雷是 LV2)、4 位或 5 位，
+  所以按整行 OCR 认字、不依赖卡位。第 5 张卡会超出屏幕右缘被截断（名字只剩「雷之邀」），
+  因此 OCR 只认前缀「雷之邀」，认完整「雷之邀约」会在第 5 位时卡死。
 - 三卡页（标题「X之邀约LVx」）只认目标角色深红囚影，没出目标时先刷新（要有次数才刷），
   刷新次数为 0 走「刷新次数为0_厄愿潮声」的退出重开链，**不设重开上限**。
 """
@@ -20,7 +21,7 @@ PERSON_NODES = tuple(f"选择人物{index}_厄愿潮声" for index in (1, 2, 3))
 SLOT_ROIS = ([242, 440, 145, 24], [577, 440, 145, 24], [903, 440, 145, 24])
 INVITE_NODES = ("邀约选择_厄愿潮声", "邀约选择二次点击_厄愿潮声")
 INVITE_ROI = [70, 360, 1210, 38]
-INVITE_TEXT = "雷之邀约"
+INVITE_TEXT = "雷之邀"
 OLD_WIDE_NAMES = ("誓焰", "超刻", "深谣", "终焉", "深痕", "启明", "森息")
 
 
@@ -36,13 +37,13 @@ def test_roster_aliases_cover_target_only():
 
 
 def test_invite_pick_is_thunder_invitation():
-    """邀约选择：整行 OCR 找「雷之邀约」，不认 LV2（那是最左的随机稀有卡）。"""
+    """邀约选择：整行 OCR 找前缀「雷之邀」（兼容被右缘截断的第 5 张卡），不认 LV2。"""
     for name in INVITE_NODES:
         rec = _nodes()[name]["recognition"]
         assert rec["type"] == "OCR", name
         assert rec["param"]["roi"] == INVITE_ROI, name
         assert rec["param"]["expected"] == INVITE_TEXT, name
-        # 雷卡只会在第 1(雷是 LV2) 或第 4 位出现：ROI 必须横跨整排 5 张卡
+        # 雷卡可能在第 1(雷是 LV2)、第 4 或第 5 位：ROI 必须横跨整排 5 张卡
         x, y, w, h = INVITE_ROI
         assert x <= 84 and x + w >= 1272, name
         assert y <= 370 and y + h >= 388, name
@@ -58,7 +59,7 @@ def test_invite_nodes_no_longer_hardcode_lv2():
 
 
 def test_confirm_invite_clicks_next_step_without_slot_bound_color_check():
-    """确认选中：只认「雷之邀约卡还在屏上 + 下一步」，点下一步进三卡页。
+    """确认选中：只认「雷之邀约卡还在屏上（前缀命中）+ 下一步」，点下一步进三卡页。
 
     旧版夹了一个按最左 LV2 卡标定的选中高亮色检（roi_offset 相对 OCR 框），雷卡会在第 1 或
     第 4 位，按卡位色检会把第 4 位卡死，所以这里改成不依赖卡位。
@@ -144,10 +145,10 @@ def test_refresh_exhausted_keeps_retry_chain():
 
 
 def test_locale_overrides_use_v2_shape_and_target_names():
-    """繁中/日文覆写：v2 字段形状（平铺 expected 会被忽略），且只含雷之邀约 + 深红囚影。"""
+    """繁中/日文覆写：v2 字段形状（平铺 expected 会被忽略），且只含雷之邀约前缀 + 深红囚影。"""
     for locale, invite_expected in (
-        ("zh_TW", {"雷之邀約", "雷之邀约"}),
-        ("ja_JP", {"雷の招待", "雷之邀约", "雷之邀約"}),
+        ("zh_TW", {"雷之邀"}),
+        ("ja_JP", {"雷の招", "雷之邀"}),
     ):
         nodes = locale_r2_nodes(locale)
         for name in INVITE_NODES:
